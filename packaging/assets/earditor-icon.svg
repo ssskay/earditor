@@ -1,23 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Earditor app icon: a music file with an evidence checkmark seal">
-  <!-- Apple icon grid: the squircle sits at 824×824 centered on a TRANSPARENT
-       1024 canvas (100px margins). Full-bleed renders oversized in the Dock, and
-       rasterizers fill the overflow with white — the "white margins" bug. -->
+  <!-- Full-bleed core artwork: the squircle fills the whole 1024 canvas.
+       Apple's 824/1024 margin is NOT baked in here — make_icons.sh insets this
+       at render time for the .icns, because that margin is macOS-only. Windows
+       draws icons edge-to-edge, so the .ico rasterizes this canvas as-is.
+       Rendering the SVG directly (or re-baking the inset in here) reintroduces
+       the "white margins" bug: the art overflows the Dock slot and rasterizers
+       fill the overflow with white. -->
   <!-- v2 (2026-07-30): rebalanced composition — the music-file fills the tile,
        the beamed note is the hero, and the gold seal overlaps the file's corner.
        Same palette as v1: berry #8d3454, cream #fff9f5, pink #dba4b8,
        gold #e5ad42, espresso #402717. -->
-  <g transform="translate(100 100) scale(0.8046875)">
-    <rect width="1024" height="1024" rx="229" fill="#8d3454"/>
-    <path d="M250 130h410l230 230v430c0 62-50 112-112 112H250c-62 0-112-50-112-112V242c0-62 50-112 112-112Z" fill="#fff9f5"/>
-    <path d="M660 130v146c0 46 38 84 84 84h146" fill="none" stroke="#dba4b8" stroke-width="50" stroke-linejoin="round"/>
-    <g transform="translate(137 230) scale(0.66)">
-      <polygon points="407,256 733,213 733,301 407,344" fill="#8d3454"/>
-      <line x1="426" y1="308" x2="426" y2="648" stroke="#8d3454" stroke-width="38"/>
-      <line x1="714" y1="270" x2="714" y2="608" stroke="#8d3454" stroke-width="38"/>
-      <ellipse cx="344" cy="660" rx="100" ry="76" transform="rotate(-12 344 660)" fill="#8d3454"/>
-      <ellipse cx="632" cy="620" rx="100" ry="76" transform="rotate(-12 632 620)" fill="#8d3454"/>
-    </g>
-    <circle cx="764" cy="788" r="134" fill="#e5ad42"/>
-    <path d="m704 790 50 52 104-112" fill="none" stroke="#402717" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="1024" height="1024" rx="229" fill="#8d3454"/>
+  <path d="M250 130h410l230 230v430c0 62-50 112-112 112H250c-62 0-112-50-112-112V242c0-62 50-112 112-112Z" fill="#fff9f5"/>
+  <path d="M660 130v146c0 46 38 84 84 84h146" fill="none" stroke="#dba4b8" stroke-width="50" stroke-linejoin="round"/>
+  <g transform="translate(137 230) scale(0.66)">
+    <polygon points="407,256 733,213 733,301 407,344" fill="#8d3454"/>
+    <line x1="426" y1="308" x2="426" y2="648" stroke="#8d3454" stroke-width="38"/>
+    <line x1="714" y1="270" x2="714" y2="608" stroke="#8d3454" stroke-width="38"/>
+    <ellipse cx="344" cy="660" rx="100" ry="76" transform="rotate(-12 344 660)" fill="#8d3454"/>
+    <ellipse cx="632" cy="620" rx="100" ry="76" transform="rotate(-12 632 620)" fill="#8d3454"/>
   </g>
+  <circle cx="764" cy="788" r="134" fill="#e5ad42"/>
+  <path d="m704 790 50 52 104-112" fill="none" stroke="#402717" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

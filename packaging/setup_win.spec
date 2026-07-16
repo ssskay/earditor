@@ -79,6 +79,15 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
+# Earditor.ico is a committed asset, regenerated from the SVG by
+# packaging/make_icons.sh. There is no legitimate build-without-icon path, so a
+# missing file means a broken checkout — stop instead of falling back to None,
+# which silently stamps PyInstaller's generic default on the exe and produces a
+# green build nobody looks twice at until the app is in someone's taskbar.
+ICON = ROOT / "packaging" / "assets" / "Earditor.ico"
+if not ICON.exists():
+    raise SystemExit(f"{ICON} is missing — regenerate it: packaging/make_icons.sh")
+
 exe = EXE(
     pyz,
     a.scripts,
@@ -89,8 +98,7 @@ exe = EXE(
     strip=False,
     upx=False,          # UPX-packed exes trip antivirus heuristics; not worth it
     console=False,      # GUI app: no console window behind the pywebview shell
-    icon=str(ROOT / "packaging" / "assets" / "Earditor.ico")
-    if (ROOT / "packaging" / "assets" / "Earditor.ico").exists() else None,
+    icon=str(ICON),
 )
 
 coll = COLLECT(

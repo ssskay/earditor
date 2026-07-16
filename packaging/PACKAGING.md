@@ -137,12 +137,17 @@ disabled, exactly as it does from source without a key.
   under py2app's Resources directory. The in-app Scan button calls the bundled scan
   entry point directly; it does not depend on a loose `scan.py` file.
 - **`fpcalc`:** vendored into both builds — see [Vendored `fpcalc`](#vendored-fpcalc).
-- **App icon:** `packaging/assets/Earditor.icns` is committed and is what the build
-  consumes. After editing `assets/earditor-icon.svg`, regenerate it with
-  `packaging/make_icns.sh` (needs `brew install librsvg`, or `pip install cairosvg`)
-  and commit the result. The artwork is inset on a transparent canvas per Apple's
-  824/1024 grid; the script refuses to write an `.icns` whose PNGs lost their alpha,
-  because a flattened render is what produces the white-slab-with-margins Dock icon.
+- **App icon:** `packaging/assets/Earditor.icns` (macOS) and `Earditor.ico` (Windows)
+  are committed and are what the builds consume. After editing
+  `assets/earditor-icon.svg`, regenerate both with `packaging/make_icons.sh` (needs
+  `brew install librsvg` or `pip install cairosvg`, plus `pip install Pillow` to pack
+  the `.ico`) and commit the results. The SVG holds full-bleed art: Windows draws
+  icons edge-to-edge, so the `.ico` rasterizes that canvas as-is, while Apple's
+  824/1024 inset is applied at render time for the `.icns` only. Do not re-bake the
+  inset into the SVG — the `.icns` would then be inset twice and the `.ico` would
+  render ~20% undersized in the taskbar. The script refuses to write icons whose
+  layers lost their alpha, because a flattened render is what produces the
+  white-slab-with-margins Dock icon.
 - **Auto-align is NOT bundled.** librosa drags numpy/scipy/numba in, roughly doubling
   the bundle for the most fragile things to freeze, so it's excluded from both builds
   and lives in `requirements-align.txt` for source installs. `align.py` lazy-imports
