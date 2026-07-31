@@ -309,12 +309,18 @@ fix_cover_albums.py stamp a "covers" album on album-less covers (stops re-queuin
 db.py              SQLite layer + exclude.csv import helper
 config.py          config.json loader + Keychain AcoustID key resolution
 config.example.json  template config — copy to config.json (gitignored) and edit
+update_check.py    daily "is there a newer release?" check (stdlib only, best-effort)
 migrate_v3.py      import legacy_accepted.csv (already done)
+make_release.sh    cut a release: bump → tag → notarize → publish — see docs/RELEASING.md
+CHANGELOG.md       Keep a Changelog; its Unreleased section becomes the release notes
 demo/              synthetic sample library for `review.py --demo` (fixtures + generator)
 docs/assets/       README diagrams and demo screenshot (SVG / PNG)
 tests/             unit tests
 packaging/         native macOS .app wrapper (pywebview + py2app) — see PACKAGING.md
 ```
+
+Releasing is documented in [docs/RELEASING.md](docs/RELEASING.md); the Homebrew cask
+and its tap live in [docs/HOMEBREW.md](docs/HOMEBREW.md).
 
 Local-only (gitignored, never committed): `config.json`, `earditor.db`, `demo.db`,
 `logs/`, `legacy_accepted.csv` (the merged V1/V2/V3 processed list — machine-specific data).
