@@ -34,6 +34,7 @@ import webview  # noqa: E402  (import after sys.path fix)
 import config  # noqa: E402
 import db  # noqa: E402
 import review  # noqa: E402
+import update_check  # noqa: E402
 from config import DB_PATH  # noqa: E402
 from review import app, _free_port  # noqa: E402
 
@@ -91,6 +92,10 @@ def main():
     # has no use for one — and must not be able to repoint a real library.
     if not demo:
         review.FOLDER_PICKER = _pick_folder
+
+    # There is no App Store or Sparkle feed to tell a packaged user about a new
+    # release, so ask GitHub once a day on a daemon thread. Startup never waits.
+    update_check.start_background_check()
 
     port = _free_port(int(os.environ.get("PORT", "5001")))
     threading.Thread(target=_serve, args=(port,), daemon=True).start()

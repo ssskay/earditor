@@ -8,6 +8,8 @@ shazamer.db-shm
 demo.db
 demo.db-wal
 demo.db-shm
+# update_check.py's daily-check cache — DATA_DIR is the repo root for a source checkout
+update_check.json
 logs/
 legacy_accepted.csv
 

@@ -59,7 +59,7 @@ OPTIONS = {
     ],
     "includes": [
         "review", "verify", "utils", "covers", "tagger", "db", "config",
-        "itunes_bridge", "scan", "refresh_artwork",
+        "itunes_bridge", "scan", "refresh_artwork", "update_check",
     ],
     "packages": [
         "flask", "jinja2", "mutagen", "rapidfuzz", "pykakasi",

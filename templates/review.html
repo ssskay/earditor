@@ -396,7 +396,20 @@
     padding: 18px 20px 26px; text-align: center;
     font-family: var(--font-mono); font-size: 11px; letter-spacing: .02em;
     color: var(--ink-mute);
+    display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
   }
+  footer.ver .btn { font-size: 11px; padding: 4px 11px; }
+
+  /* Update banner — one quiet strip under the header, dismissible per version. */
+  .update-banner {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 0; padding: 11px 24px;
+    background: var(--rose-glow); border-bottom: 1px solid var(--rose-line);
+    font-size: 13px; color: var(--ink);
+  }
+  .update-banner[hidden] { display: none; }
+  .update-banner .ub-txt { flex: 1; min-width: 220px; }
+  .update-banner .ub-txt b { font-weight: 600; }
 
   @media (max-width: 620px) {
     header { padding: 12px 16px; gap: 12px; }
@@ -437,11 +450,21 @@
   <button class="btn ok" id="batchBtn" style="display:none"></button>
 </header>
 
+<div class="update-banner" id="updateBanner" hidden>
+  <span class="ub-txt" id="updateText"></span>
+  <a class="btn ok" id="updateLink" href="https://github.com/ssskay/earditor/releases/latest"
+     target="_blank" rel="noopener noreferrer">See what's new</a>
+  <button class="btn ghost" onclick="dismissUpdate()" title="Hide this until the next release">Not now</button>
+</div>
+
 <main id="main">
   <div class="empty" id="loading">Loading review queue…</div>
 </main>
 
-<footer class="ver">Earditor v{{ version }}</footer>
+<footer class="ver">
+  <span>Earditor v{{ version }}</span>
+  <button class="btn ghost" id="updateCheckBtn" onclick="checkForUpdates()">Check for updates</button>
+</footer>
 
 <div class="recent-panel" id="recentPanel">
   <div class="rp-head">
@@ -1597,8 +1620,73 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+/* ---- Update banner -------------------------------------------------------
+   The server does the asking (once a day, on a background thread); the page
+   only renders what it already knows, so this costs no latency at load. The
+   dismissal is per-version and stored server-side, so hiding 1.1.0's banner
+   never hides 1.2.0's.                                                      */
+let UPDATE = null;
+
+function renderUpdate() {
+  const banner = $("#updateBanner");
+  const st = UPDATE;
+  if (!st || !st.update_available || st.latest_version === st.dismissed_version) {
+    banner.hidden = true;
+    return;
+  }
+  $("#updateText").innerHTML =
+    `<b>Earditor ${esc(st.latest_version)}</b> is available — you're running ${esc(st.current_version)}.`;
+  $("#updateLink").href = st.url || "https://github.com/ssskay/earditor/releases/latest";
+  banner.hidden = false;
+}
+
+async function loadUpdateStatus() {
+  try {
+    UPDATE = await fetch("/api/update-status").then(r => r.json());
+  } catch (e) {
+    return;                 // an update banner is never worth surfacing an error
+  }
+  renderUpdate();
+}
+
+async function checkForUpdates() {
+  const btn = $("#updateCheckBtn");
+  btn.disabled = true;
+  btn.textContent = "Checking…";
+  try {
+    UPDATE = await fetch("/api/update-status", { method: "POST" }).then(r => r.json());
+    // They asked, so show the banner even if this version was dismissed before.
+    // The server still remembers the dismissal, so a reload goes quiet again.
+    UPDATE.dismissed_version = null;
+    renderUpdate();
+    toast(UPDATE.update_available
+      ? `Earditor ${UPDATE.latest_version} is available`
+      : `You're on the latest version (${UPDATE.current_version})`);
+  } catch (e) {
+    toast("Couldn't reach GitHub — try again later");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Check for updates";
+  }
+}
+
+async function dismissUpdate() {
+  const version = UPDATE && UPDATE.latest_version;
+  $("#updateBanner").hidden = true;      // hide first; persistence is a bonus
+  if (!version) return;
+  try {
+    await fetch("/api/update-status/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version }),
+    });
+    UPDATE.dismissed_version = version;
+  } catch (e) { /* hidden for this session either way */ }
+}
+
 load();
 resumeScanIfRunning();
+loadUpdateStatus();
 </script>
 </body>
 </html>

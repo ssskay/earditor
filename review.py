@@ -28,6 +28,7 @@ from flask import Flask, render_template, jsonify, request, send_file, abort
 import config
 import db
 import scan
+import update_check
 import verify
 from config import load_config, DB_PATH, DATA_DIR, __version__
 from tagger import apply_tags
@@ -397,6 +398,29 @@ def api_recent():
     finally:
         c.close()
     return jsonify({"items": items})
+
+
+@app.route("/api/update-status", methods=["GET", "POST"])
+def api_update_status():
+    """GET the last known answer (no network), or POST to check right now.
+
+    The background thread started at launch keeps the cached answer fresh once a
+    day; POST is the "Check for updates" button and deliberately bypasses that
+    cache. Both are safe to call — update_check never raises.
+    """
+    if request.method == "GET":
+        return jsonify(update_check.cached_status())
+    return jsonify(update_check.check_for_update(force=True))
+
+
+@app.route("/api/update-status/dismiss", methods=["POST"])
+def api_update_dismiss():
+    """Hide the banner for one specific version — the next release nags again."""
+    body = request.get_json(silent=True) or {}
+    version = str(body.get("version") or "").strip()
+    if not version:
+        return jsonify({"ok": False, "error": "no version"}), 400
+    return jsonify({"ok": True, **update_check.dismiss(version)})
 
 
 @app.route("/api/undo", methods=["POST"])
@@ -801,6 +825,9 @@ if __name__ == "__main__":
                  "are touched; accepting writes nothing.", n)
     else:
         db.init_db(str(DB_PATH))
+
+    # Daemon thread, 5s timeout, failures swallowed — this cannot delay the server.
+    update_check.start_background_check()
 
     port = _free_port(args.port)
     if port != args.port:
