@@ -121,7 +121,9 @@ def add_pending(conn, filepath):
         "INSERT OR IGNORE INTO tracks (filepath, status) VALUES (?, ?)",
         (filepath, STATUS_PENDING),
     )
-    return cur.rowcount > 0
+    added = cur.rowcount > 0
+    conn.commit()
+    return added
 
 
 def add_pending_bulk(conn, filepaths):
