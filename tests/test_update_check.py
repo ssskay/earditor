@@ -317,5 +317,157 @@ class EndpointTests(CacheTestCase):
                 self.assertEqual(response.status_code, 400)
 
 
+class RunHistoryTests(CacheTestCase):
+    """last_run_version — the state behind the "what's new" toast.
+
+    The rule the toast depends on: announce an upgrade only when we can prove one
+    happened. Everything else (a first run, a re-run of the same build, a
+    downgrade, a corrupt flag) is silent.
+    """
+
+    def test_first_run_announces_nothing_but_records_the_version(self):
+        notice = update_check.record_run(current="1.0.1")
+        self.assertFalse(notice["upgraded"])
+        self.assertTrue(notice["first_run"])
+        self.assertIsNone(notice["previous_version"])
+        self.assertEqual(self.read_cache()["last_run_version"], "1.0.1")
+
+    def test_same_version_is_not_an_upgrade(self):
+        update_check.record_run(current="1.0.1")
+        notice = update_check.record_run(current="1.0.1")
+        self.assertFalse(notice["upgraded"])
+        self.assertFalse(notice["first_run"])
+        self.assertEqual(notice["previous_version"], "1.0.1")
+
+    def test_upgrade_announces_once_and_only_once(self):
+        update_check.record_run(current="1.0.1")
+        notice = update_check.record_run(current="1.1.0")
+        self.assertTrue(notice["upgraded"])
+        self.assertEqual(notice["previous_version"], "1.0.1")
+        self.assertEqual(notice["version"], "1.1.0")
+        self.assertEqual(self.read_cache()["last_run_version"], "1.1.0")
+        # The next launch of the same build is just a launch.
+        self.assertFalse(update_check.record_run(current="1.1.0")["upgraded"])
+
+    def test_upgrade_uses_semver_not_string_order(self):
+        update_check.record_run(current="1.0.9")
+        self.assertTrue(update_check.record_run(current="1.0.10")["upgraded"])
+
+    def test_downgrade_is_recorded_but_not_announced(self):
+        update_check.record_run(current="1.1.0")
+        notice = update_check.record_run(current="1.0.1")
+        self.assertFalse(notice["upgraded"])
+        self.assertFalse(notice["first_run"])
+        # Recorded literally, so re-upgrading later announces 1.1.0 again — that
+        # user really is seeing it arrive for a second time.
+        self.assertEqual(self.read_cache()["last_run_version"], "1.0.1")
+        self.assertTrue(update_check.record_run(current="1.1.0")["upgraded"])
+
+    def test_prerelease_to_release_is_an_upgrade(self):
+        update_check.record_run(current="1.1.0-rc.1")
+        self.assertTrue(update_check.record_run(current="1.1.0")["upgraded"])
+
+    def test_unparseable_last_run_version_reads_as_a_first_run(self):
+        self.write_cache(last_run_version="nightly")
+        notice = update_check.record_run(current="1.0.1")
+        self.assertFalse(notice["upgraded"])
+        self.assertTrue(notice["first_run"])
+        self.assertEqual(self.read_cache()["last_run_version"], "1.0.1")
+
+    def test_recording_a_run_leaves_the_update_cache_alone(self):
+        self.write_cache(latest_version="9.9.9", dismissed_version="9.9.9",
+                         checked_at=1234.0)
+        update_check.record_run(current="1.0.1")
+        cache = self.read_cache()
+        self.assertEqual(cache["latest_version"], "9.9.9")
+        self.assertEqual(cache["dismissed_version"], "9.9.9")
+        self.assertEqual(cache["checked_at"], 1234.0)
+
+    def test_a_version_check_leaves_the_run_history_alone(self):
+        update_check.record_run(current="1.0.1")
+        with mock.patch("urllib.request.urlopen", return_value=_release()):
+            update_check.check_for_update(force=True, current="1.0.1")
+        self.assertEqual(self.read_cache()["last_run_version"], "1.0.1")
+
+
+class OneTimeNudgeTests(CacheTestCase):
+    """mark_seen — "exactly once, ever", including across an app upgrade."""
+
+    def test_first_claim_wins_and_every_later_one_loses(self):
+        self.assertFalse(update_check.was_seen("star"))
+        self.assertTrue(update_check.mark_seen("star"))
+        self.assertFalse(update_check.mark_seen("star"))
+        self.assertFalse(update_check.mark_seen("star"))
+        self.assertTrue(update_check.was_seen("star"))
+
+    def test_nudges_are_independent(self):
+        update_check.mark_seen("star")
+        self.assertFalse(update_check.was_seen("something-else"))
+        self.assertTrue(update_check.mark_seen("something-else"))
+
+    def test_the_flag_survives_an_upgrade_and_a_version_check(self):
+        update_check.mark_seen("star")
+        update_check.record_run(current="1.0.1")
+        update_check.record_run(current="2.0.0")
+        with mock.patch("urllib.request.urlopen", return_value=_release()):
+            update_check.check_for_update(force=True, current="2.0.0")
+        update_check.dismiss("9.9.9")
+        self.assertFalse(update_check.mark_seen("star"),
+                         "an upgrade must not hand out the one-time nudge again")
+
+    def test_a_corrupt_seen_block_does_not_lose_the_claim(self):
+        self.write_cache(seen="not a dict")
+        self.assertFalse(update_check.was_seen("star"))
+        self.assertTrue(update_check.mark_seen("star"))
+        self.assertFalse(update_check.mark_seen("star"))
+
+
+class StartupNoticeEndpointTests(CacheTestCase):
+    """/api/startup-notice and /api/nudge/<key> — the show-once wiring."""
+
+    def setUp(self):
+        super().setUp()
+        review.app.config["TESTING"] = True
+        self.client = review.app.test_client()
+        self.addCleanup(setattr, review, "STARTUP_NOTICE", None)
+        self.addCleanup(setattr, review, "DEMO", review.DEMO)
+        review.STARTUP_NOTICE = None
+
+    def test_no_upgrade_means_a_quiet_page(self):
+        review.record_startup()                      # first run: nothing to say
+        body = self.client.get("/api/startup-notice").get_json()
+        self.assertFalse(body["upgraded"])
+
+    def test_an_upgrade_is_served_once_then_forgotten(self):
+        self.write_cache(last_run_version="0.9.0")
+        review.record_startup()
+        body = self.client.get("/api/startup-notice").get_json()
+        self.assertTrue(body["upgraded"])
+        self.assertEqual(body["version"], update_check.__version__)
+        self.assertEqual(
+            body["url"],
+            f"https://github.com/ssskay/earditor/releases/tag/v{update_check.__version__}")
+        # A reload must not re-announce it.
+        self.assertFalse(self.client.get("/api/startup-notice").get_json()["upgraded"])
+
+    def test_demo_mode_records_nothing(self):
+        review.DEMO = True
+        self.assertIsNone(review.record_startup())
+        self.assertFalse(self.cache.exists())
+
+    def test_star_nudge_endpoint_shows_once(self):
+        self.assertTrue(self.client.post("/api/nudge/star").get_json()["show"])
+        self.assertFalse(self.client.post("/api/nudge/star").get_json()["show"])
+
+    def test_demo_mode_never_spends_the_star_nudge(self):
+        review.DEMO = True
+        self.assertFalse(self.client.post("/api/nudge/star").get_json()["show"])
+        review.DEMO = False
+        self.assertTrue(self.client.post("/api/nudge/star").get_json()["show"])
+
+    def test_unknown_nudge_is_a_404_not_a_new_flag(self):
+        self.assertEqual(self.client.post("/api/nudge/whatever").status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

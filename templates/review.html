@@ -399,6 +399,56 @@
     display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
   }
   footer.ver .btn { font-size: 11px; padding: 4px 11px; }
+  /* Footer links stay quieter than the buttons beside them — they're for the one
+     visit in fifty that needs the repo, not a call to action. */
+  footer.ver a.flink {
+    display: inline-flex; align-items: center; gap: 5px;
+    color: var(--ink-mute); text-decoration: none; border-bottom: 1px solid transparent;
+    transition: color .12s ease, border-color .12s ease;
+  }
+  footer.ver a.flink:hover { color: var(--ink-soft); border-bottom-color: var(--line); }
+  footer.ver a.flink svg { width: 13px; height: 13px; fill: currentColor; display: block; }
+  /* Shown only when the clipboard refuses — see showDiagnosticsFallback().
+     The wrapper carries flex-basis, not the textarea: a max-width on the flex
+     item itself shrinks its hypothetical size back under the container's, and
+     the row stops wrapping — which puts this box beside the links, not below. */
+  footer.ver .diag-wrap { flex-basis: 100%; }
+  footer.ver .diag-wrap[hidden] { display: none; }
+  footer.ver .diag-out {
+    display: block; width: 100%; max-width: 460px; margin: 8px auto 0; height: 104px;
+    font-family: var(--font-mono); font-size: 10.5px; line-height: 1.7;
+    text-align: left; resize: vertical; padding: 8px 10px;
+    background: var(--panel-2); color: var(--ink-soft);
+    border: 1px solid var(--line); border-radius: var(--r-xs);
+  }
+  footer.ver .diag-out:focus-visible {
+    outline: 2px solid var(--rose-deep); outline-offset: 1px;
+  }
+  footer.ver .vinfo { cursor: pointer; border-bottom: 1px dashed var(--line); }
+  footer.ver .vinfo:hover { color: var(--ink-soft); }
+  footer.ver .sep { opacity: .4; }
+
+  /* Star nudge — one earned line under the empty-queue celebration, once ever. */
+  .star-nudge { margin-top: 18px; font-size: 13px; color: var(--ink-mute); }
+  .star-nudge a { color: var(--ink-soft); }
+
+  /* What's-new toast: like .toast, but it waits to be read and dismissed. */
+  .news-toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(8px);
+    display: flex; align-items: center; gap: 12px;
+    background: var(--panel-2); border: 1px solid var(--rose-line);
+    border-radius: var(--r-sm); padding: 10px 14px; font-size: 13px; color: var(--ink);
+    box-shadow: 0 10px 30px rgba(0,0,0,.28); z-index: 60;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+  }
+  .news-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  .news-toast[hidden] { display: none; }
+  .news-toast a { color: var(--ink); }
+  .news-toast .nt-x {
+    background: none; border: 0; color: var(--ink-mute); cursor: pointer;
+    font-size: 14px; line-height: 1; padding: 2px 4px;
+  }
+  .news-toast .nt-x:hover { color: var(--ink); }
 
   /* Update banner — one quiet strip under the header, dismissible per version. */
   .update-banner {
@@ -421,6 +471,9 @@
     .players { gap: 12px; }
     .srcchip .sval { max-width: 220px; }
     .q { font-size: 15px; }
+    /* The footer wraps to two lines here, which leaves a separator dangling at
+       the break. The gap already reads as separation at this width. */
+    footer.ver .sep { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -462,9 +515,38 @@
 </main>
 
 <footer class="ver">
-  <span>Earditor v{{ version }}</span>
+  <span class="vinfo" id="versionInfo" onclick="copyDiagnostics()"
+        title="Click to copy version, OS, Python, and file locations">Earditor v{{ version }}</span>
+  <span class="sep">·</span>
+  <a class="flink" href="{{ repo_url }}" target="_blank" rel="noopener noreferrer">
+    <!-- github-mark, the official octocat glyph, inlined: the app must render
+         with no network and an emoji would read as decoration, not a link. -->
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47
+      7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01
+      1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95
+      0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27
+      2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82
+      2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0
+      .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+  <span class="sep">·</span>
+  <a class="flink" href="{{ bug_report_url }}" target="_blank" rel="noopener noreferrer"
+     title="Opens a GitHub issue prefilled with your version, OS, and Python">Report a bug</a>
+  <span class="sep">·</span>
+  <a class="flink" href="#" onclick="revealLogs(event)"
+     title="Open the folder Earditor writes its scan logs to">Reveal logs</a>
   <button class="btn ghost" id="updateCheckBtn" onclick="checkForUpdates()">Check for updates</button>
+  <div class="diag-wrap" id="diagWrap" hidden>
+    <textarea class="diag-out" id="diagOut" readonly
+              aria-label="Diagnostics — select and copy"></textarea>
+  </div>
 </footer>
+
+<!-- Shown once after an upgrade, then never again for that version. -->
+<div class="news-toast" id="newsToast" hidden>
+  <span id="newsText"></span>
+  <a id="newsLink" href="#" target="_blank" rel="noopener noreferrer">See what's new</a>
+  <button class="nt-x" onclick="dismissNews()" title="Dismiss">✕</button>
+</div>
 
 <div class="recent-panel" id="recentPanel">
   <div class="rp-head">
@@ -504,6 +586,31 @@ const STAMP_COVER_GROUPING = {{ stamp_cover_grouping|tojson }};
 // Demo mode (python3 review.py --demo): synthetic fixtures, nothing written to
 // disk or Music.app, no local audio. Every visible string is fictional.
 const DEMO = {{ demo|tojson }};
+// True when packaging/app.py is hosting this page in a pywebview window. In one
+// there is no tab to open — target="_blank" either does nothing or navigates the
+// app itself off to github.com with no way back — so external links go to the
+// system browser through the server. In a real browser they behave normally.
+const NATIVE = {{ native|tojson }};
+
+function openExternal(url) {
+  if (!NATIVE) { window.open(url, "_blank", "noopener"); return; }
+  post("/api/open-external", { url })
+    .then(r => { if (!r || !r.ok) toast("Couldn't open that link"); })
+    .catch(() => toast("Couldn't open that link"));
+}
+
+// One delegated listener rather than per-link handlers, so every external link —
+// footer, update banner, star nudge, and anything added later — is covered by
+// construction instead of by remembering.
+document.addEventListener("click", e => {
+  if (!NATIVE) return;
+  const a = e.target.closest && e.target.closest('a[target="_blank"]');
+  // Same-origin is the app itself and must stay in the window; a.href is already
+  // resolved to an absolute URL, so href="#" never reaches openExternal.
+  if (!a || !/^https?:$/.test(a.protocol) || a.origin === location.origin) return;
+  e.preventDefault();
+  openExternal(a.href);
+});
 
 // toast(msg) — plain. toast(msg, filepath) — adds an Undo button for that track.
 function toast(msg, undoFp) {
@@ -940,7 +1047,7 @@ async function renderHome() {
   const main = $("#main");
   // Demo fixtures always fill the queue; reaching here means the visitor skipped
   // every card, which is genuinely done — and demo must never onboard.
-  if (DEMO) { main.innerHTML = celebrationHtml(); return; }
+  if (DEMO) { main.innerHTML = celebrationHtml(); return; }   // no nudge in demo
   main.innerHTML = `<div class="empty">Reading your library…</div>`;
   let st, cfg;
   try {
@@ -954,10 +1061,12 @@ async function renderHome() {
     return;
   }
   HOME = { stats: st, config: cfg };
+  const done = st.total && !st.pending;
   main.innerHTML = !st.total     ? welcomeHtml(cfg)
                  : st.pending    ? reportHtml(st, cfg)
                  : celebrationHtml();
   renderJob();            // a job may already be running behind this screen
+  if (done) maybeShowStarNudge();
 }
 
 function welcomeHtml(cfg) {
@@ -1010,7 +1119,25 @@ function reportHtml(st, cfg) {
 function celebrationHtml() {
   return `<div class="empty">🎉 Queue is empty — nothing left to review.<br>
     Scan your library for new rips to add to the queue.
-    <br><button class="btn scan" onclick="startScan()" ${SCANNING ? "disabled" : ""}>⟳ Scan for more</button></div>`;
+    <br><button class="btn scan" onclick="startScan()" ${SCANNING ? "disabled" : ""}>⟳ Scan for more</button>
+    <div class="star-nudge" id="starNudge" hidden></div></div>`;
+}
+
+/* The one ask, and only after the work: someone looking at an empty queue has
+   actually used this. The server hands out the flag exactly once ever (it lives
+   beside the update-banner dismissal, so an upgrade doesn't reset it), which is
+   why this asks the server instead of tracking it here. Never on welcome — a
+   brand-new user has been given nothing to star for yet — and never in demo. */
+async function maybeShowStarNudge() {
+  const el = $("#starNudge");
+  if (!el || DEMO) return;
+  let r;
+  try { r = await post("/api/nudge/star", {}); }
+  catch (_) { return; }              // a nudge is never worth surfacing an error
+  if (!r || !r.show) return;
+  el.innerHTML = `Earditor useful? A star on GitHub helps →
+    <a href="{{ repo_url }}" target="_blank" rel="noopener noreferrer">★ star the repo</a>`;
+  el.hidden = false;
 }
 
 function folderHtml(c) {
@@ -1410,7 +1537,7 @@ async function youtube(el) {
   const q = ytQuery(el);
   if (!q) { toast("Nothing to search"); return; }
   try { await navigator.clipboard.writeText(q); } catch(_) {}
-  window.open("https://www.youtube.com/results?search_query=" + enc(q), "_blank");
+  openExternal("https://www.youtube.com/results?search_query=" + enc(q));
   toast("Copied + opened YouTube: " + q);
 }
 
@@ -1684,9 +1811,83 @@ async function dismissUpdate() {
   } catch (e) { /* hidden for this session either way */ }
 }
 
+/* ---- Diagnostics + logs --------------------------------------------------
+   Everything a bug report needs, one click away, so nobody has to be walked
+   through finding it. The server builds the text (same code the prefilled issue
+   body uses) — the page just moves it to the clipboard.                      */
+async function copyDiagnostics() {
+  const el = $("#versionInfo");
+  let text;
+  try { text = (await fetch("/api/diagnostics").then(r => r.json())).text; }
+  catch (e) { toast("Couldn't read diagnostics"); return; }
+  if (!(await copyText(text))) { showDiagnosticsFallback(text); return; }
+  $("#diagWrap").hidden = true;
+  const was = el.textContent;
+  el.textContent = "Copied ✓";
+  setTimeout(() => { el.textContent = was; }, 1400);
+}
+
+// Some embedded webviews refuse clipboard writes outright, permission or not.
+// "Couldn't copy" would strand the one person who most needs this text — someone
+// filing a bug report — so put it on screen, pre-selected, and let them press ⌘C.
+function showDiagnosticsFallback(text) {
+  const box = $("#diagOut");
+  box.value = text;
+  $("#diagWrap").hidden = false;
+  box.focus();
+  box.select();
+  toast("Clipboard unavailable — press ⌘C to copy");
+}
+
+// navigator.clipboard needs a secure context; http://127.0.0.1 counts as one, but
+// an embedded webview can still refuse, so keep the old execCommand path around.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;top:-1000px;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch (_) { return false; }
+}
+
+async function revealLogs(e) {
+  if (e) e.preventDefault();
+  try {
+    const r = await post("/api/reveal-logs", {});
+    toast(r && r.ok ? "Opened the logs folder" : "Couldn't open the logs folder");
+  } catch (_) { toast("Couldn't open the logs folder"); }
+}
+
+/* ---- "What's new" on upgrade ---------------------------------------------
+   The server compares this build against the last version that ran and hands
+   the answer over exactly once, so a reload doesn't re-announce it.         */
+async function loadStartupNotice() {
+  let n;
+  try { n = await fetch("/api/startup-notice").then(r => r.json()); }
+  catch (_) { return; }
+  if (!n || !n.upgraded) return;
+  $("#newsText").textContent = `Updated to v${n.version}`;
+  $("#newsLink").href = n.url;
+  const t = $("#newsToast");
+  t.hidden = false;
+  requestAnimationFrame(() => t.classList.add("show"));
+}
+
+function dismissNews() {
+  const t = $("#newsToast");
+  t.classList.remove("show");
+  setTimeout(() => { t.hidden = true; }, 200);
+}
+
 load();
 resumeScanIfRunning();
 loadUpdateStatus();
+loadStartupNotice();
 </script>
 </body>
 </html>

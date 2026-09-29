@@ -20,13 +20,16 @@ import sys
 import tempfile
 import threading
 import time
+import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import requests
 from flask import Flask, render_template, jsonify, request, send_file, abort
 
 import config
 import db
+import diagnostics
 import scan
 import update_check
 import verify
@@ -55,6 +58,23 @@ DEMO = False
 # source checkout the two are the same path, so this changes nothing there.
 DEMO_DB_PATH = DATA_DIR / "demo.db"
 DEMO_FIXTURES = RESOURCE_ROOT / "demo" / "fixtures.json"
+
+# True when packaging/app.py is hosting this server inside a pywebview window.
+# The page uses it to route external links through the system browser instead of
+# navigating the embedded webview off the app — see /api/open-external.
+NATIVE_SHELL = False
+
+# What record_startup() found, served once by /api/startup-notice. None until an
+# entry point calls it, so importing review.py (tests, tooling) announces nothing.
+STARTUP_NOTICE = None
+
+# Hosts /api/open-external will hand to the system browser. Every link the UI
+# offers is one of ours; anything else is a bug, and should read as one.
+EXTERNAL_HOSTS = {"github.com", "www.github.com", "youtube.com", "www.youtube.com"}
+
+# One-time nudges the page may claim. Explicit so a typo'd key can't quietly
+# create a new flag that then never fires again.
+NUDGE_KEYS = {"star"}
 
 def _cfg_int(key, default):
     try:
@@ -423,6 +443,100 @@ def api_update_dismiss():
     return jsonify({"ok": True, **update_check.dismiss(version)})
 
 
+def record_startup():
+    """Note this run's version and stash the "what's new" notice for the page.
+
+    Called by both entry points (CLI and packaging/app.py) rather than at import
+    time, so importing review.py never writes to DATA_DIR. Demo mode is excluded:
+    a stranger evaluating synthetic fixtures did not upgrade anything.
+    """
+    global STARTUP_NOTICE
+    if DEMO:
+        return None
+    notice = update_check.record_run()
+    STARTUP_NOTICE = notice if notice.get("upgraded") else None
+    return STARTUP_NOTICE
+
+
+@app.route("/api/startup-notice")
+def api_startup_notice():
+    """The one-shot "Updated to vX — see what's new" toast, if this run earned it.
+
+    Cleared as it's served: an upgrade is announced once, not once per reload.
+    """
+    global STARTUP_NOTICE
+    notice, STARTUP_NOTICE = STARTUP_NOTICE, None
+    if not notice:
+        return jsonify({"upgraded": False})
+    return jsonify({**notice, "url": diagnostics.release_url(notice["version"])})
+
+
+@app.route("/api/nudge/<key>", methods=["POST"])
+def api_nudge(key):
+    """Claim a one-time nudge: {"show": true} to exactly one caller, ever.
+
+    Check-and-set lives in update_check so the flag sits beside the update-banner
+    dismissal in DATA_DIR and survives an app upgrade. Demo mode never claims one
+    — burning the single star nudge on synthetic fixtures would spend it on
+    someone who hasn't reviewed anything.
+    """
+    if key not in NUDGE_KEYS:
+        return jsonify({"ok": False, "error": "unknown nudge"}), 404
+    if DEMO:
+        return jsonify({"ok": True, "show": False})
+    return jsonify({"ok": True, "show": update_check.mark_seen(key)})
+
+
+@app.route("/api/diagnostics")
+def api_diagnostics():
+    """Version/OS/Python/paths — what "Copy diagnostics" puts on the clipboard."""
+    return jsonify({
+        "fields": diagnostics.fields(),
+        "text": diagnostics.as_text(),
+        "bug_report_url": diagnostics.bug_report_url(),
+    })
+
+
+@app.route("/api/reveal-logs", methods=["POST"])
+def api_reveal_logs():
+    """Open the logs directory in Finder/Explorer — the button lives in the page,
+    but only the server can talk to the desktop."""
+    try:
+        path = diagnostics.reveal_logs()
+    except Exception as e:
+        log.exception("Could not reveal the logs directory: %s", e)
+        return jsonify({"ok": False, "error": str(e)}), 500
+    return jsonify({"ok": True, "path": path})
+
+
+@app.route("/api/open-external", methods=["POST"])
+def api_open_external():
+    """Open a link in the user's real browser, for the pywebview shell.
+
+    In a native window a target="_blank" link has nowhere to go: at best nothing
+    happens, at worst the webview navigates away from the app and strands the
+    user on a web page with no back button. So the page hands external URLs here
+    instead and the desktop browser takes them.
+
+    Every link the UI offers is one we wrote, so the host allowlist costs nothing
+    and means a future bug that lets a scan result reach this endpoint still
+    can't turn it into "open any URL on the user's machine".
+    """
+    url = str((request.get_json(silent=True) or {}).get("url") or "").strip()
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("http", "https") or host not in EXTERNAL_HOSTS:
+        log.warning("Refusing to open external URL: %r", url[:200])
+        return jsonify({"ok": False, "error": "url not allowed"}), 400
+    try:
+        webbrowser.open(url)
+    except Exception as e:
+        log.exception("Could not open %s in a browser: %s", url, e)
+        return jsonify({"ok": False, "error": str(e)}), 500
+    log.info("Opened externally: %s", url)
+    return jsonify({"ok": True})
+
+
 @app.route("/api/undo", methods=["POST"])
 def api_undo():
     """
@@ -460,7 +574,10 @@ def index():
     return render_template(
         "review.html",
         demo=DEMO,
+        native=NATIVE_SHELL,
         version=__version__,
+        repo_url=diagnostics.REPO_URL,
+        bug_report_url=diagnostics.bug_report_url(),
         cover_album_template=cfg.get("cover_album_template", ""),
         original_album_template=cfg.get("original_album_template", "{artist} (Originals)"),
         stamp_cover_grouping=bool(cfg.get("stamp_cover_grouping", True)))
@@ -828,6 +945,7 @@ if __name__ == "__main__":
 
     # Daemon thread, 5s timeout, failures swallowed — this cannot delay the server.
     update_check.start_background_check()
+    record_startup()
 
     port = _free_port(args.port)
     if port != args.port:

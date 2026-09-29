@@ -18,8 +18,30 @@ are that section, verbatim.
   Dismissing hides that one version — the next release nags again. A manual
   "Check for updates" in the footer bypasses the 24-hour cache. Set
   `EARDITOR_NO_UPDATE_CHECK=1` to switch it off entirely.
+- Footer links to the repo and to a prefilled bug report. The issue body arrives
+  carrying the app version, install kind, OS, and Python version, so a report is
+  debuggable before anyone asks a follow-up question. Filesystem paths are
+  deliberately left out of the prefill — a public issue shouldn't get a home
+  directory by default — and are one click away under "Copy diagnostics".
+- "Copy diagnostics" (click the footer version) copies version, install kind, OS,
+  Python, database path, and log locations. When a webview refuses the clipboard,
+  the same text appears on screen, selected, instead of an error.
+- "Reveal logs" opens the log directory in Finder/Explorer.
+- A one-time "a star on GitHub helps" line under the empty-queue celebration —
+  shown after a review session is finished, never on the welcome screen, never in
+  demo mode, and exactly once ever (the flag survives app upgrades).
+- A dismissible "Updated to vX — see what's new" toast on the first launch after
+  an upgrade, linking to that version's release notes.
+- macOS app menu (packaged builds): "Check for Updates", "View on GitHub",
+  "Report a Bug".
 - `make_release.sh` — one command from version bump to a signed, notarized,
   published GitHub release. See [docs/RELEASING.md](docs/RELEASING.md).
+
+### Fixed
+
+- Native window: external links now open in the system browser instead of
+  navigating the app itself off to github.com with no way back. This covers the
+  update banner and the YouTube search, which had the same problem.
 - This changelog, and [docs/HOMEBREW.md](docs/HOMEBREW.md) for the cask.
 
 ## [1.0.1] - 2026-07-16

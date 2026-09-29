@@ -12,11 +12,13 @@ only adds the window shell. pywebview uses WebKit on macOS and WebView2 on Windo
     pyinstaller packaging/setup_win.spec     # build Earditor.exe  (see PACKAGING.md)
 """
 
+import logging
 import os
 import socket
 import sys
 import threading
 import time
+import webbrowser
 
 # Make the project root importable + the working directory, whether launched from
 # the repo, a py2app bundle ($RESOURCEPATH), or a PyInstaller one (sys._MEIPASS).
@@ -33,10 +35,13 @@ import webview  # noqa: E402  (import after sys.path fix)
 
 import config  # noqa: E402
 import db  # noqa: E402
+import diagnostics  # noqa: E402
 import review  # noqa: E402
 import update_check  # noqa: E402
 from config import DB_PATH  # noqa: E402
 from review import app, _free_port  # noqa: E402
+
+log = logging.getLogger("earditor.app")
 
 
 def _pick_folder():
@@ -54,6 +59,46 @@ def _pick_folder():
         return None
     # pywebview returns a tuple of selections even for a single-folder dialog.
     return result[0] if isinstance(result, (list, tuple)) else result
+
+
+def _check_for_updates():
+    """Menu "Check for updates" — run the button's own code path, not a copy.
+
+    Calling update_check directly would leave the page showing stale state, so
+    this drives the same JS the footer button does: one check, one banner, one
+    toast, whichever way the user asked.
+    """
+    windows = webview.windows
+    if not windows:
+        return
+    try:
+        windows[0].evaluate_js("checkForUpdates()")
+    except Exception as e:
+        log.warning("Menu update check failed (%s) — falling back to a direct check", e)
+        update_check.check_for_update(force=True)
+
+
+def _build_menu():
+    """The app menu, or [] on a pywebview that doesn't do menus.
+
+    webview.menu arrived in pywebview 4.4 and the packaging pin is >=5, so this
+    should always succeed — but the import is the honest capability probe, and a
+    missing menu is a missing convenience, not a broken app.
+    """
+    try:
+        from webview.menu import Menu, MenuAction, MenuSeparator
+    except ImportError as e:
+        log.info("pywebview has no menu support (%s) — skipping the app menu", e)
+        return []
+    return [
+        Menu("Earditor", [
+            MenuAction("Check for Updates…", _check_for_updates),
+            MenuSeparator(),
+            MenuAction("View on GitHub", lambda: webbrowser.open(diagnostics.REPO_URL)),
+            MenuAction("Report a Bug…",
+                       lambda: webbrowser.open(diagnostics.bug_report_url())),
+        ]),
+    ]
 
 
 def _serve(port):
@@ -93,9 +138,21 @@ def main():
     if not demo:
         review.FOLDER_PICKER = _pick_folder
 
+    # Tell the page it's inside a native window: a target="_blank" link here has
+    # nowhere to open, so the page routes external URLs through the system
+    # browser via /api/open-external instead of navigating away from the app.
+    review.NATIVE_SHELL = True
+    # Belt and braces for anything the page's own interception misses — present
+    # since pywebview 4.2, but the app must still start on a build without it.
+    try:
+        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+    except (AttributeError, TypeError) as e:
+        log.debug("pywebview settings unavailable (%s)", e)
+
     # There is no App Store or Sparkle feed to tell a packaged user about a new
     # release, so ask GitHub once a day on a daemon thread. Startup never waits.
     update_check.start_background_check()
+    review.record_startup()
 
     port = _free_port(int(os.environ.get("PORT", "5001")))
     threading.Thread(target=_serve, args=(port,), daemon=True).start()
@@ -106,7 +163,11 @@ def main():
         f"http://127.0.0.1:{port}",
         width=1200, height=900, min_size=(760, 620),
     )
-    webview.start()
+    menu = _build_menu()
+    if menu:
+        webview.start(menu=menu)
+    else:
+        webview.start()
 
 
 if __name__ == "__main__":

@@ -95,6 +95,9 @@ def ensure_fpcalc():
 DATA_DIR = _data_dir()
 CONFIG_PATH = Path(os.environ.get("EARDITOR_CONFIG", DATA_DIR / "config.json"))
 DB_PATH = DATA_DIR / "earditor.db"
+# One log file per scan run. Lives here rather than in scan.py so diagnostics.py
+# can name the directory without importing the whole scan pipeline.
+LOG_DIR = DATA_DIR / "logs"
 
 # The database name before Earditor. The first run migrates it in place without
 # ever overwriting an existing earditor.db.

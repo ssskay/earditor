@@ -265,6 +265,84 @@ def dismiss(version):
     return _status(cache)
 
 
+# --- run history and one-time nudges -----------------------------------------
+# Both live in the same cache file as the banner dismissal, for the same reason:
+# it sits in DATA_DIR, so an app upgrade replaces the bundle and leaves "what
+# this user has already been told" behind. A one-time nudge that resets on every
+# upgrade is not one-time.
+
+def record_run(current=None):
+    """Note that `current` is running now, and report whether that's an upgrade.
+
+    Returns {"upgraded", "previous_version", "version", "first_run"}. `upgraded`
+    is True only for a strict version increase over a recorded prior run — the
+    caller turns that into the "what's new" toast (and owns the release link, so
+    this module keeps one URL shape rather than two).
+
+    A missing last_run_version reads as a first run and shows nothing. That is
+    also what an existing install looks like the first time it runs a build that
+    has this function, and announcing an upgrade we cannot actually prove
+    happened is worse than staying quiet for one release.
+
+    A downgrade is recorded but not announced, so last_run_version stays literal:
+    going back to 1.0.0 and then forward again announces 1.1.0 a second time,
+    which is right — that user really is seeing it arrive again.
+    """
+    current = current or __version__
+    cache = _read_cache()
+    previous = cache.get("last_run_version")
+    if not isinstance(previous, str) or not previous.strip():
+        previous = None
+
+    upgraded = False
+    if previous is not None:
+        try:
+            upgraded = compare_versions(current, previous) > 0
+        except ValueError as e:
+            logger.debug("ignoring unparseable last_run_version %r (%s)", previous, e)
+            previous = None
+
+    if previous != current:
+        _write_cache({**cache, "last_run_version": current})
+    if upgraded:
+        logger.info("Earditor upgraded: %s → %s", previous, current)
+    else:
+        logger.debug("run recorded (previous=%s, current=%s)", previous, current)
+
+    return {
+        "upgraded": upgraded,
+        "previous_version": previous,
+        "version": current,
+        "first_run": previous is None,
+    }
+
+
+def was_seen(key):
+    """True when this one-time nudge has already been shown to this user."""
+    seen = _read_cache().get("seen")
+    return bool(isinstance(seen, dict) and seen.get(str(key)))
+
+
+def mark_seen(key):
+    """Record a one-time nudge as shown. Returns True if this call was the first.
+
+    Check-and-set in one step so the caller can ask "should I show this?" and
+    claim it at the same time — two tabs of the review UI hitting an empty queue
+    together would otherwise both decide they were first.
+    """
+    key = str(key)
+    cache = _read_cache()
+    seen = cache.get("seen")
+    if not isinstance(seen, dict):
+        seen = {}
+    if seen.get(key):
+        return False
+    seen[key] = True
+    _write_cache({**cache, "seen": seen})
+    logger.debug("one-time nudge %r marked as shown", key)
+    return True
+
+
 def start_background_check():
     """Kick the daily check off on a daemon thread; startup never waits on it.
 

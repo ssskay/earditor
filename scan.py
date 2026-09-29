@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 import config
-from config import load_config, get_acoustid_key, DB_PATH, DATA_DIR
+from config import load_config, get_acoustid_key, DB_PATH, LOG_DIR
 from covers import is_neutral_channel
 import db
 from sources.shazam import ShazamSource
@@ -35,8 +35,6 @@ from utils import (filename_tokens, extract_folder_name, raw_folder_name,
                    parse_filename_for_display, get_duration, read_existing_tags,
                    is_well_tagged, tags_look_messy)
 from verify import verify
-
-LOG_DIR = DATA_DIR / "logs"
 
 # Verdicts that actually put a card in the review queue. Everything else
 # (ALREADY_TAGGED, NO_MATCH, AUTO_ACCEPTED, ERROR) resolves without human input —
