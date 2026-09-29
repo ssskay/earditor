@@ -1,5 +1,8 @@
 # Earditor
 
+<!-- sarakay.me/downloads -->
+**[⬇ Download for Mac](https://sarakay.me/get/earditor/mac)** · **[⬇ Download for Windows](https://sarakay.me/get/earditor/windows)** · [all formats & checksums](https://sarakay.me/downloads.html#earditor)
+
 **The auditor for your music library. Metadata backed by evidence.**
 
 ![platform: macOS](https://img.shields.io/badge/platform-macOS-black)
