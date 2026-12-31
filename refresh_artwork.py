@@ -29,6 +29,7 @@ import sys
 import tempfile
 
 from config import load_config
+from itunes_bridge import MusicLookupError, find_track_id
 from tagger import extract_embedded_art
 from utils import read_existing_tags
 
@@ -148,10 +149,17 @@ def _set_artwork_by_pid(playlist, batch):
 
 def _set_artwork_by_location(path, art_file):
     """Set artwork for the library track whose file is `path`. Returns True/False."""
+    try:
+        pid = find_track_id(path, (read_existing_tags(path).get("title"),))
+    except MusicLookupError as e:
+        log.warning("  could not look up %s: %s", os.path.basename(path), e)
+        return False
+    if not pid:
+        return False
     script = f'''
     tell application "Music"
         try
-            set trk to (first track of library playlist 1 whose location is (POSIX file "{_q(path)}"))
+            set trk to (first track of library playlist 1 whose persistent ID is "{_q(pid)}")
             set data of artwork 1 of trk to (read (POSIX file "{_q(art_file)}") as picture)
             return "ok"
         on error err_msg

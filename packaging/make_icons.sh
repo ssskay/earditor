@@ -22,6 +22,10 @@
 #   rsvg-convert   brew install librsvg      (or: pip install cairosvg)
 #   Pillow         pip install Pillow        (packs the .ico; nothing else can)
 set -euo pipefail
+
+# 2026-12-30: the icon is now a picture (assets/earditor-icon.png, record and loupe), so the SVG is the OLD icon.
+# The .icns and .ico come from ~/Code/2026-12-30-app-icons/install_icons.py. Set OLD_ICON=1 to rebuild the old one.
+if [ "${OLD_ICON:-0}" != 1 ]; then echo "make_icons.sh draws the old icon; see the note at the top of this script"; exit 1; fi
 cd "$(dirname "$0")"
 
 SVG="assets/earditor-icon.svg"

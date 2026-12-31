@@ -11,38 +11,38 @@ are that section, verbatim.
 
 ## [Unreleased]
 
-### Added
-
-- Update check: Earditor asks GitHub's releases API at most once a day, on a
-  background thread, and shows a dismissible banner when a newer version exists.
-  Dismissing hides that one version — the next release nags again. A manual
-  "Check for updates" in the footer bypasses the 24-hour cache. Set
-  `EARDITOR_NO_UPDATE_CHECK=1` to switch it off entirely.
-- Footer links to the repo and to a prefilled bug report. The issue body arrives
-  carrying the app version, install kind, OS, and Python version, so a report is
-  debuggable before anyone asks a follow-up question. Filesystem paths are
-  deliberately left out of the prefill — a public issue shouldn't get a home
-  directory by default — and are one click away under "Copy diagnostics".
-- "Copy diagnostics" (click the footer version) copies version, install kind, OS,
-  Python, database path, and log locations. When a webview refuses the clipboard,
-  the same text appears on screen, selected, instead of an error.
-- "Reveal logs" opens the log directory in Finder/Explorer.
-- A one-time "a star on GitHub helps" line under the empty-queue celebration —
-  shown after a review session is finished, never on the welcome screen, never in
-  demo mode, and exactly once ever (the flag survives app upgrades).
-- A dismissible "Updated to vX — see what's new" toast on the first launch after
-  an upgrade, linking to that version's release notes.
-- macOS app menu (packaged builds): "Check for Updates", "View on GitHub",
-  "Report a Bug".
-- `make_release.sh` — one command from version bump to a signed, notarized,
-  published GitHub release. See [docs/RELEASING.md](docs/RELEASING.md).
+**If you have used Earditor 1.0.0 on MP3 files, please update before tagging more.**
+That version erased tags it wasn't asked to change. Updating stops it happening again,
+but it can't bring back tags that are already gone, because Earditor kept no copy of them.
+To recover them, restore the files from a backup.
 
 ### Fixed
 
-- Native window: external links now open in the system browser instead of
-  navigating the app itself off to github.com with no way back. This covers the
-  update banner and the YouTube search, which had the same problem.
-- This changelog, and [docs/HOMEBREW.md](docs/HOMEBREW.md) for the cask.
+- **MP3 tags are no longer erased.** Accepting a match used to clear the whole tag, then
+  write back only title, artist, album, grouping and cover art. Album artist, genre, year,
+  track number, lyrics and comments were lost. Now only the fields you accept change.
+  This affected macOS and Windows. M4A and FLAC files were not affected.
+- The app no longer fails to open on networks with slow DNS. It was looking up this
+  computer's own name at startup and giving up after 10 seconds.
+- Accepting a song that is already in your Music library no longer adds it again, which
+  could leave one file listed twice. If Music can't be read, nothing is added.
+- Accepting a song a second time no longer repeats it in the Earditor playlist.
+- Undo no longer picks one at random when two songs share a title and artist.
+- `refresh_artwork.py --files` can find songs in Music again.
+- Links to GitHub and YouTube now open in your browser. In the app they used to replace
+  the review screen, with no way back.
+
+### Added
+
+- Update check: once a day, Earditor asks GitHub whether a newer version exists and shows
+  a banner if so. You can dismiss it, check by hand from the footer, or turn it off with
+  `EARDITOR_NO_UPDATE_CHECK=1`.
+- "Report a Bug" opens a GitHub issue with your app version, system and Python version
+  filled in. File paths are left out.
+- "Copy diagnostics" (click the version in the footer) and "Reveal logs".
+- A Mac app menu with Check for Updates, View on GitHub and Report a Bug.
+- A note after an upgrade linking to what changed, and a one-time line about starring the
+  project once you finish a review queue.
 
 ## [1.0.1] - 2026-07-16
 

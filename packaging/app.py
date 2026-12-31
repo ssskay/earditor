@@ -104,6 +104,7 @@ def _build_menu():
 def _serve(port):
     # use_reloader=False is required: the reloader spawns a second process, which
     # breaks the pywebview main thread. debug stays off in the shipped app.
+    review.skip_reverse_dns()
     app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)
 
 

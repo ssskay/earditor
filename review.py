@@ -11,10 +11,12 @@ Run:  python3 review.py           # http://127.0.0.1:5000
 """
 
 import argparse
+import http.server
 import json
 import logging
 import os
 import socket
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -855,6 +857,20 @@ def api_skip():
     return jsonify({"ok": True})
 
 
+def skip_reverse_dns():
+    """Start the server without looking up this computer's own name.
+
+    http.server asks DNS for the name behind 127.0.0.1 between binding the port and
+    listening on it. Nothing here uses the answer, and on some networks it takes longer
+    than the packaged app waits for the server, so the app failed to open.
+    """
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    http.server.HTTPServer.server_bind = server_bind
+
+
 def _free_port(preferred):
     """Return `preferred` if bindable, otherwise an OS-assigned free port."""
     for candidate in (preferred, 0):
@@ -951,4 +967,5 @@ if __name__ == "__main__":
     if port != args.port:
         log.warning("Port %d busy — using free port %d instead", args.port, port)
     log.info("Review UI → http://127.0.0.1:%d  (db=%s)", port, DB_PATH)
+    skip_reverse_dns()
     app.run(host="127.0.0.1", port=port, debug=False)

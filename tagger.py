@@ -11,11 +11,11 @@ import logging
 import os
 import urllib.request
 
-from mutagen.id3 import ID3, TIT2, TPE1, TALB, TIT1, APIC
+from mutagen.id3 import ID3, TIT2, TPE1, TPE2, TALB, TIT1, APIC
 from mutagen.mp3 import MP3
 
 import config
-from itunes_bridge import refresh_and_add_to_playlist
+from itunes_bridge import MusicLookupError, find_track_id, refresh_and_add_to_playlist
 
 logger = logging.getLogger("earditor.tagger")
 
@@ -71,37 +71,48 @@ def extract_embedded_art(filepath):
     return None, None
 
 
+def _text(id3, frame_id):
+    frames = id3.getall(frame_id)
+    return str(frames[0].text[0]) if frames and frames[0].text else ""
+
+
 def write_mp3(filepath, tags):
+    """
+    Write only the supplied fields. Everything else in the file (album artist, genre,
+    year, track number, lyrics, comments, existing art) stays as it was.
+    """
     audio = MP3(filepath, ID3=ID3)
     if audio.tags is None:
         audio.add_tags()
+    id3 = audio.tags
+    old_artist = _text(id3, "TPE1")
 
-    # Preserve the file's existing embedded artwork (often the YouTube thumbnail)
-    # so we never blank good art — used when no new art_url is supplied (e.g. covers
-    # that aren't on iTunes).
-    existing_art = audio.tags.getall("APIC") if audio.tags else []
-    if audio.tags is not None:
-        audio.tags.clear()
+    # field → its frame, and the sort-order frame that goes stale when it changes
+    for key, frame, sort_id in (("title", TIT2, "TSOT"), ("artist", TPE1, "TSOP"),
+                                ("album", TALB, "TSOA")):
+        value = tags.get(key)
+        if not value:
+            continue
+        if _text(id3, frame.__name__) != value:
+            id3.delall(sort_id)
+        id3.setall(frame.__name__, [frame(encoding=3, text=value)])
 
-    if tags.get("title"):
-        audio.tags.add(TIT2(encoding=3, text=tags["title"]))
-    if tags.get("artist"):
-        audio.tags.add(TPE1(encoding=3, text=tags["artist"]))
-    if tags.get("album"):
-        audio.tags.add(TALB(encoding=3, text=tags["album"]))
+    # An album artist that only repeated the old artist follows the correction.
+    new_artist = tags.get("artist")
+    if new_artist and old_artist and _text(id3, "TPE2") == old_artist:
+        id3.setall("TPE2", [TPE2(encoding=3, text=new_artist)])
+
     if tags.get("grouping"):
         # Grouping = ID3 TIT1 (§6c) — marks catalog-verified covers so they're
         # smart-playlist-able without touching the artist's real album/art.
-        audio.tags.add(TIT1(encoding=3, text=tags["grouping"]))
+        # GRP1 is the other grouping frame; drop it so the two can't disagree.
+        id3.delall("GRP1")
+        id3.setall("TIT1", [TIT1(encoding=3, text=tags["grouping"])])
 
     if tags.get("art_url"):
         data, mime = _download_art(tags["art_url"])
-        if data:
-            audio.tags.add(APIC(encoding=3, mime=mime, type=3, desc="Cover", data=data))
-        elif existing_art:
-            audio.tags.add(existing_art[0])       # download failed → keep original
-    elif existing_art:
-        audio.tags.add(existing_art[0])           # no new art → keep YouTube thumbnail
+        if data:                                  # download failed → keep original
+            id3.setall("APIC", [APIC(encoding=3, mime=mime, type=3, desc="Cover", data=data)])
     audio.save()
 
 
@@ -167,11 +178,31 @@ def write_generic(filepath, tags):
             _embed_art_generic(filepath, data, mime)
 
 
+def _current_title(filepath):
+    try:
+        import mutagen
+        mf = mutagen.File(filepath, easy=True)
+        return (mf.get("title") or [None])[0] if mf is not None else None
+    except Exception as e:
+        logger.debug("could not read the title of %s: %s", filepath, e)
+        return None
+
+
 def apply_tags(filepath, tags, playlist_name=None):
     """
     Write tags + art, then refresh Music.app and add to the playlist.
     `tags`: {title, artist, album, art_url}. Returns True on success.
     """
+    # Look the song up before writing: Music.app shows the old title until refreshed.
+    use_music, track_id = config.music_app_enabled(), None
+    if use_music:
+        try:
+            track_id = find_track_id(filepath, (_current_title(filepath), tags.get("title")))
+        except MusicLookupError as e:
+            use_music = False
+            logger.warning("  ⚠ Couldn't look this song up in Music.app, so nothing was "
+                           "changed there (tags still go in the file): %s", e)
+
     try:
         ext = os.path.splitext(filepath)[1].lower()
         if ext == ".mp3":
@@ -200,10 +231,10 @@ def apply_tags(filepath, tags, playlist_name=None):
     if art_file:
         kwargs["art_file"] = art_file
     try:
-        if config.music_app_enabled():
-            refresh_and_add_to_playlist(filepath, **kwargs)
+        if use_music:
+            refresh_and_add_to_playlist(filepath, track_id=track_id, **kwargs)
         else:
-            logger.info("  Music.app integration off — tags and art written to the "
+            logger.info("  Music.app step skipped — tags and art written to the "
                         "file; playlist/artwork push skipped")
     finally:
         if art_file:

@@ -73,17 +73,18 @@ codesign --verify --deep --strict --verbose=2 Earditor.app
 echo "== 5/6 smoke test (demo mode, HTTP check) =="
 # Hardened runtime + a signed Python is exactly where a bundle breaks silently,
 # so prove the app still SERVES before spending a notarization round-trip on it.
-Earditor.app/Contents/MacOS/Earditor --demo &
+SMOKE_PORT=58177   # not 5001: whatever else is running there would answer instead
+PORT=$SMOKE_PORT Earditor.app/Contents/MacOS/Earditor --demo &
 PID=$!
 SMOKE_OK=0
 for _ in $(seq 1 30); do
   sleep 2
-  if curl -sf http://127.0.0.1:5001/ | grep -qi earditor; then SMOKE_OK=1; break; fi
+  if curl -sf "http://127.0.0.1:$SMOKE_PORT/" | grep -qi earditor; then SMOKE_OK=1; break; fi
 done
 kill "$PID" 2>/dev/null || true
 pkill -f 'Earditor.app/Contents/MacOS/Earditor' 2>/dev/null || true
 if [ "$SMOKE_OK" != "1" ]; then
-  echo "SMOKE_FAIL — no HTTP answer on :5001" >&2
+  echo "SMOKE_FAIL — no HTTP answer on :$SMOKE_PORT" >&2
   exit 1
 fi
 echo "SMOKE_OK — app serves the review UI under hardened runtime"
