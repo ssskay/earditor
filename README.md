@@ -1,4 +1,6 @@
-# Earditor
+# Earditor: fix wrong music tags on Mac and Windows
+
+Earditor is a free, open-source music tagger. It checks each song against Shazam, AcoustID, MusicBrainz and iTunes, then shows you the evidence before you accept a new title, artist, album or cover.
 
 <!-- sarakay.me/downloads -->
 **[⬇ Download for Mac](https://sarakay.me/get/earditor/mac)** · **[⬇ Download for Windows](https://sarakay.me/get/earditor/windows)** · [all formats & checksums](https://sarakay.me/downloads.html#earditor)
@@ -14,6 +16,14 @@ gathers evidence from independent sources, scores it deterministically, and tell
 you exactly which metadata it can prove — and which it can't. **Proof, not guesses.**
 
 ![How Earditor verifies a file: three independent witnesses (Shazam, AcoustID + MusicBrainz, iTunes) plus the file's own evidence are scored into six signals and resolved to a verdict tier. All data shown is synthetic.](docs/assets/pipeline.svg)
+
+## Use this when
+
+- Your music files have wrong or missing titles, artists, albums or cover art.
+- You have a folder full of `Unknown Artist` tracks to sort out for Plex, Jellyfin or Navidrome.
+- You want to see why a tag was suggested before it is written to the file.
+
+It runs on your own computer. The Mac and Windows apps are linked at the top, and it runs from source on Linux.
 
 ## Download or run from source
 
