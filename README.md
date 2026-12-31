@@ -2,6 +2,8 @@
 
 Earditor is a free, open-source music tagger. It checks each song against Shazam, AcoustID, MusicBrainz and iTunes, then shows you the evidence before you accept a new title, artist, album or cover.
 
+> **Warning:** Do not use version 1.0.0 on MP3 files. Accepting a match erases album artist, genre, year, track number, lyrics and comments. M4A and FLAC files are not affected. A fixed version is on the way.
+
 <!-- sarakay.me/downloads -->
 **[⬇ Download for Mac](https://sarakay.me/get/earditor/mac)** · **[⬇ Download for Windows](https://sarakay.me/get/earditor/windows)** · [all formats & checksums](https://sarakay.me/downloads.html#earditor)
 
