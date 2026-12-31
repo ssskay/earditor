@@ -11,6 +11,8 @@ are that section, verbatim.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-31
+
 **If you have used Earditor 1.0.0 on MP3 files, please update before tagging more.**
 That version erased tags it wasn't asked to change. Updating stops it happening again,
 but it can't bring back tags that are already gone, because Earditor kept no copy of them.
@@ -92,6 +94,7 @@ and iTunes, and shows you the evidence instead of guessing on your behalf.
 - CI on macOS and Windows: tests, a full third-party import check, and a
   frozen-app smoke test that requires an HTTP answer.
 
-[Unreleased]: https://github.com/ssskay/earditor/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ssskay/earditor/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ssskay/earditor/releases/tag/v1.1.0
 [1.0.1]: https://github.com/ssskay/earditor/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ssskay/earditor/releases/tag/v1.0.0
