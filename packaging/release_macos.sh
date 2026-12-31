@@ -79,7 +79,8 @@ PID=$!
 SMOKE_OK=0
 for _ in $(seq 1 30); do
   sleep 2
-  if curl -sf "http://127.0.0.1:$SMOKE_PORT/" | grep -qi earditor; then SMOKE_OK=1; break; fi
+  # Not grep -q: it stops reading early, curl then fails, and pipefail calls a working app broken.
+  if curl -sf "http://127.0.0.1:$SMOKE_PORT/" | grep -i earditor >/dev/null; then SMOKE_OK=1; break; fi
 done
 kill "$PID" 2>/dev/null || true
 pkill -f 'Earditor.app/Contents/MacOS/Earditor' 2>/dev/null || true
