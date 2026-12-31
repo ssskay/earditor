@@ -26,7 +26,9 @@ class TempMp3(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.path = os.path.join(self.tmp.name, 'a "quoted" song.mp3')
+        # Windows does not allow quotes in a file name.
+        name = "a song.mp3" if os.name == "nt" else 'a "quoted" song.mp3'
+        self.path = os.path.join(self.tmp.name, name)
         with open(self.path, "wb") as f:
             f.write(SILENT_MP3)
         id3 = ID3()
@@ -108,10 +110,10 @@ class MusicStepTest(TempMp3):
         self.apply({"side_effect": itunes_bridge.MusicLookupError("busy")}).assert_not_called()
         self.assertEqual(str(ID3(self.path)["TIT2"]), "New title")
 
-    def script_for(self, track_id):
+    def script_for(self, track_id, path=None):
         done = mock.Mock(stdout="ok\n", stderr="", returncode=0)
         with mock.patch.object(itunes_bridge.subprocess, "run", return_value=done) as run:
-            self.assertTrue(itunes_bridge.refresh_and_add_to_playlist(self.path, track_id=track_id))
+            self.assertTrue(itunes_bridge.refresh_and_add_to_playlist(path or self.path, track_id=track_id))
         return run.call_args.args[0][-1]
 
     def test_known_song_is_never_added(self):
@@ -120,7 +122,8 @@ class MusicStepTest(TempMp3):
         self.assertIn('whose persistent ID is "ABC"', script)
 
     def test_unknown_song_is_added(self):
-        self.assertIn('\\"quoted\\" song.mp3") to library playlist 1', self.script_for(None))
+        script = self.script_for(None, '/Music/a "quoted" song.mp3')
+        self.assertIn('\\"quoted\\" song.mp3") to library playlist 1', script)
 
 
 class LookupTest(TempMp3):
